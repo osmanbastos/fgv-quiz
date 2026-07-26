@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PROFILES } from "../../../data/profiles";
 
 type Row = {
   rank: number;
   attemptId: string;
   userId: string;
   userName: string;
+  profile: string;
   score: number;
   maxScore: number;
   correctCount: number;
@@ -16,22 +18,33 @@ type Row = {
   isCurrentUser: boolean;
 };
 
+type ProfileCount = { profile: string; label: string; count: number };
+
+function profileLabel(id: string) {
+  const p = PROFILES.find((p) => p.id === id);
+  return p ? `${p.number}. ${p.label}` : id;
+}
+
 export default function LeaderboardPage() {
   const [top10, setTop10] = useState<Row[]>([]);
   const [myAttempts, setMyAttempts] = useState<Row[]>([]);
   const [totalAttempts, setTotalAttempts] = useState(0);
+  const [profileCounts, setProfileCounts] = useState<ProfileCount[]>([]);
+  const [activeProfile, setActiveProfile] = useState<string>("geral");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/leaderboard")
+    setLoading(true);
+    fetch(`/api/leaderboard?profile=${activeProfile}`)
       .then((r) => r.json())
       .then((d) => {
         setTop10(d.top10 || []);
         setMyAttempts(d.myAttempts || []);
         setTotalAttempts(d.totalAttempts || 0);
+        setProfileCounts(d.profileCounts || []);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [activeProfile]);
 
   function formatTime(sec: number) {
     const m = Math.floor(sec / 60);
@@ -43,19 +56,43 @@ export default function LeaderboardPage() {
     return Number.isInteger(n) ? n.toString() : n.toFixed(1);
   }
 
-  if (loading) return <p className="text-gray-500">Carregando ranking...</p>;
-
   const myBestOutsideTop10 = myAttempts.find((m) => m.rank > 10);
+
+  const tabs: { id: string; label: string; count: number }[] = [
+    { id: "geral", label: "Geral (todos os perfis)", count: profileCounts.reduce((s, p) => s + p.count, 0) },
+    ...profileCounts.map((p) => ({ id: p.profile, label: profileLabel(p.profile), count: p.count }))
+  ];
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap gap-2">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setActiveProfile(t.id)}
+            className={`px-3 py-1.5 rounded-full text-sm border transition ${
+              activeProfile === t.id
+                ? "bg-brand-600 text-white border-brand-600"
+                : "bg-white text-gray-600 border-gray-300 hover:bg-gray-50"
+            }`}
+          >
+            {t.label} ({t.count})
+          </button>
+        ))}
+      </div>
+
       <div className="card">
         <h1 className="text-xl font-bold text-gray-800 mb-1">Top 10 - Melhores resultados</h1>
         <p className="text-sm text-gray-500 mb-4">
-          Ranking por pontuação (40 questões Gerais × 1,0 + 30 Específicas × 2,5 = 115 pts máx.), com desempate
-          pelo menor tempo de finalização, entre {totalAttempts} tentativa(s) registrada(s). Cada tentativa conta
-          separadamente.
+          {activeProfile === "geral"
+            ? "Ranking geral, combinando tentativas de todos os perfis."
+            : `Ranking do perfil: ${profileLabel(activeProfile)}.`} Pontuação (40 questões Gerais × 1,0 + 30
+          Específicas × 2,5 = 115 pts máx.), com desempate pelo menor tempo de finalização, entre {totalAttempts}{" "}
+          tentativa(s) registrada(s) nesta visão. Cada tentativa conta separadamente.
         </p>
+        {loading ? (
+          <p className="text-gray-500 py-4">Carregando ranking...</p>
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -94,6 +131,7 @@ export default function LeaderboardPage() {
             </tbody>
           </table>
         </div>
+        )}
       </div>
 
       {myBestOutsideTop10 && (

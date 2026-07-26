@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PROFILES, DEFAULT_PROFILE_ID, ProfileId } from "../../../data/profiles";
 
 type QuizQuestion = {
   id: string;
@@ -22,6 +23,7 @@ export default function QuizPage() {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState("");
+  const [profile, setProfile] = useState<ProfileId>(DEFAULT_PROFILE_ID);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -39,7 +41,11 @@ export default function QuizPage() {
     setPhase("loading");
     setError("");
     try {
-      const res = await fetch("/api/quiz/start", { method: "POST" });
+      const res = await fetch("/api/quiz/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile })
+      });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Erro ao iniciar prova.");
@@ -100,18 +106,47 @@ export default function QuizPage() {
   }
 
   if (phase === "idle" || phase === "loading") {
+    const selected = PROFILES.find((p) => p.id === profile);
     return (
       <div className="card max-w-xl mx-auto text-center space-y-4">
         <h1 className="text-xl font-bold text-gray-800">Pronto para começar?</h1>
         <p className="text-gray-600">
           Você receberá <b>70 questões</b>: 40 do <b>Módulo I – Conhecimentos Gerais</b> (12 Português, 12 Inglês,
           5 Raciocínio Lógico, 6 Atualidades/IA, 5 Legislação — peso 1,0 cada) e 30 do{" "}
-          <b>Módulo II – Conhecimentos Específicos</b> (12 Desenvolvimento, 6 Segurança, 6 Banco de Dados,
-          3 Gestão/Governança, 3 BI — peso 2,5 cada). Pontuação máxima: <b>115 pontos</b>. O tempo começa a contar
-          assim que a prova iniciar.
+          <b>Módulo II – Conhecimentos Específicos</b> do perfil escolhido (peso 2,5 cada). Pontuação máxima:{" "}
+          <b>115 pontos</b>. O tempo começa a contar assim que a prova iniciar.
         </p>
+
+        <div className="text-left">
+          <label htmlFor="profile-select" className="block text-sm font-medium text-gray-700 mb-1">
+            Perfil (Cargo/Perfil do edital)
+          </label>
+          <select
+            id="profile-select"
+            className="w-full border border-gray-300 rounded-lg p-2 text-sm"
+            value={profile}
+            onChange={(e) => setProfile(e.target.value as ProfileId)}
+          >
+            {PROFILES.map((p) => (
+              <option key={p.id} value={p.id} disabled={!p.available}>
+                {p.number}. {p.label}
+                {!p.available ? " (em breve)" : ""}
+              </option>
+            ))}
+          </select>
+          {selected && !selected.available && (
+            <p className="text-xs text-amber-600 mt-1">
+              Este perfil ainda não tem banco de questões específicas próprio. Selecione outro perfil disponível.
+            </p>
+          )}
+        </div>
+
         {error && <p className="text-sm text-red-600">{error}</p>}
-        <button className="btn-primary" onClick={startExam} disabled={phase === "loading"}>
+        <button
+          className="btn-primary"
+          onClick={startExam}
+          disabled={phase === "loading" || !selected?.available}
+        >
           {phase === "loading" ? "Preparando..." : "Iniciar nova prova"}
         </button>
       </div>

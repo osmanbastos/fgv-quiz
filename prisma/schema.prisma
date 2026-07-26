@@ -22,6 +22,7 @@ model ExamSession {
   id          String    @id @default(cuid())
   userId      String
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile     String    @default("desenvolvimento_software")
   questionIds Json
   startedAt   DateTime  @default(now())
   submitted   Boolean   @default(false)
@@ -34,6 +35,7 @@ model Attempt {
   user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   examSessionId    String      @unique
   examSession      ExamSession @relation(fields: [examSessionId], references: [id])
+  profile          String      @default("desenvolvimento_software")
   score            Float
   maxScore         Float
   correctCount     Int
@@ -46,4 +48,5 @@ model Attempt {
   moduleBreakdown  Json
 
   @@index([score, timeSeconds])
+  @@index([profile, score, timeSeconds])
 }

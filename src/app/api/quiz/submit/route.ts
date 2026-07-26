@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
     data: {
       userId: session.userId,
       examSessionId: examSession.id,
+      profile: examSession.profile,
       score,
       maxScore,
       correctCount,

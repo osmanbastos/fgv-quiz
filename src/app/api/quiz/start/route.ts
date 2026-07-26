@@ -1,17 +1,30 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { buildExam, getQuestionById } from "../../../../../data/exam";
+import { DEFAULT_PROFILE_ID, isProfileAvailable, ProfileId } from "../../../../../data/profiles";
 
-export async function POST() {
+export async function POST(req: NextRequest) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
 
-  const { questionIds } = buildExam();
+  let requestedProfile: string | undefined;
+  try {
+    const body = await req.json();
+    requestedProfile = body?.profile;
+  } catch {
+    // corpo vazio é aceitável, usa o perfil padrão
+  }
+
+  const profile: ProfileId =
+    requestedProfile && isProfileAvailable(requestedProfile) ? (requestedProfile as ProfileId) : DEFAULT_PROFILE_ID;
+
+  const { questionIds } = buildExam(profile);
 
   const examSession = await prisma.examSession.create({
     data: {
       userId: session.userId,
+      profile,
       questionIds
     }
   });
@@ -32,6 +45,7 @@ export async function POST() {
   return NextResponse.json({
     examSessionId: examSession.id,
     startedAt: examSession.startedAt,
+    profile,
     questions
   });
 }
