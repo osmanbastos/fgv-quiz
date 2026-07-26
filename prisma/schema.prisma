@@ -1,0 +1,49 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  createdAt    DateTime      @default(now())
+  attempts     Attempt[]
+  examSessions ExamSession[]
+}
+
+model ExamSession {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionIds Json
+  startedAt   DateTime  @default(now())
+  submitted   Boolean   @default(false)
+  attempt     Attempt?
+}
+
+model Attempt {
+  id               String      @id @default(cuid())
+  userId           String
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  examSessionId    String      @unique
+  examSession      ExamSession @relation(fields: [examSessionId], references: [id])
+  score            Float
+  maxScore         Float
+  correctCount     Int
+  totalQuestions   Int
+  timeSeconds      Int
+  createdAt        DateTime    @default(now())
+  answers          Json
+  subjectBreakdown Json
+  topicBreakdown   Json
+  moduleBreakdown  Json
+
+  @@index([score, timeSeconds])
+}
